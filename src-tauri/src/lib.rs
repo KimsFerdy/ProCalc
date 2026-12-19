@@ -13,6 +13,13 @@ fn evaluate_sheet(lines: Vec<String>, settings: Settings) -> Vec<Result<Answer, 
     procalc_engine::evaluate_sheet(&lines, &settings)
 }
 
+/// Evaluates the Paper split into blocks: `starts[i]` is true when line `i` begins one.
+/// A block's equations are solved together and its other lines use the values found.
+#[tauri::command]
+fn evaluate_blocks(lines: Vec<String>, starts: Vec<bool>, settings: Settings) -> Vec<Result<Answer, EngineError>> {
+    procalc_engine::evaluate_blocks(&lines, &starts, &settings)
+}
+
 /// Samples every plottable line of the Paper over the graph's view.
 #[tauri::command]
 fn plot_sheet(lines: Vec<String>, settings: Settings, view: View) -> Vec<Option<Curve>> {
@@ -71,6 +78,7 @@ pub fn run() {
             can_self_update,
             evaluate,
             evaluate_sheet,
+            evaluate_blocks,
             plot_sheet,
             solve_figure,
             read_project,

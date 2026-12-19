@@ -332,7 +332,7 @@
   async function newProject() {
     fileOpen = false;
     if (!(await confirmDiscard())) return;
-    paper?.setState({ lines: [{ kind: "math", src: "" }], showSteps: false, showGraph: false, graphShare: 58, view: { xMin: -10, xMax: 10, yMin: -6, yMax: 6 } });
+    paper?.setState({ lines: [{ kind: "math", src: "", block: true }], showSteps: false, showGraph: false, graphShare: 58, view: { xMin: -10, xMax: 10, yMin: -6, yMax: 6 } });
     geometry?.setState(null);
     unitCircle?.setState(null);
     projectPath = null;

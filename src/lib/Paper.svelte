@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
   import {
-    evaluateSheet,
+    evaluateBlocks,
     plotSheet,
     type Answer,
     type Curve,
@@ -10,7 +10,7 @@
     type View as PlotView,
   } from "$lib/engine";
   import Graph, { type Series } from "$lib/Graph.svelte";
-  import type { PaperState } from "$lib/project";
+  import { normalizeLines, type PaperState } from "$lib/project";
   import { SLOTS, slotColor } from "$lib/palette";
   import { watchFieldBrackets } from "$lib/brackets";
   import { isStatement, workedRows } from "$lib/worked";
@@ -20,6 +20,8 @@
     kind: "math" | "text";
     /** LaTeX for maths lines, plain text for notes. */
     src: string;
+    /** Starts a new block (double Enter); ignored on the first line. */
+    block: boolean;
   }
 
   type MathField = HTMLElement & {
@@ -58,7 +60,7 @@
     "oz", "gal", "atm", "bar", "cal", "kcal", "mL",
   ];
 
-  let lines = $state<Line[]>([{ id: 1, kind: "math", src: "" }]);
+  let lines = $state<Line[]>([{ id: 1, kind: "math", src: "", block: true }]);
   let results = $state<Record<number, Outcome>>({});
   /** Answer view or Steps view (worked solutions under each line). */
   let showSteps = $state(false);
@@ -92,9 +94,7 @@
       if (Array.isArray(saved?.lines) && saved.lines.length) {
         // Fresh ids, never the starting line's: a reused id would keep that line's field,
         // still wired to the starting line, so typing would change nothing.
-        lines = saved.lines
-          .filter((l: Line) => typeof l?.src === "string")
-          .map((l: Line) => ({ id: nextId++, kind: l.kind === "text" ? "text" : "math", src: l.src }));
+        lines = normalizeLines(saved.lines).map((l) => ({ id: nextId++, ...l }));
       }
       if (typeof saved?.showSteps === "boolean") showSteps = saved.showSteps;
       if (typeof saved?.showGraph === "boolean") showGraph = saved.showGraph;
@@ -103,7 +103,7 @@
     } catch {
       /* first run, or storage unavailable */
     }
-    if (!lines.length) lines = [{ id: nextId++, kind: "math", src: "" }];
+    if (!lines.length) lines = [{ id: nextId++, kind: "math", src: "", block: true }];
   }
 
   function save() {
@@ -118,7 +118,7 @@
   /** Everything a project file keeps of this Paper. */
   export function getState(): PaperState {
     return {
-      lines: lines.map((l) => ({ kind: l.kind, src: l.src })),
+      lines: lines.map((l, k) => ({ kind: l.kind, src: l.src, block: k === 0 || l.block })),
       showSteps,
       showGraph,
       graphShare,
@@ -129,7 +129,7 @@
   /** Replaces the Paper with a saved one (or a blank one for New). */
   export function setState(s: PaperState) {
     // Fresh ids, so no old line's field or answer is reused.
-    lines = s.lines.map((l, i) => ({ id: nextId + i, kind: l.kind, src: l.src }));
+    lines = s.lines.map((l, i) => ({ id: nextId + i, kind: l.kind, src: l.src, block: l.block }));
     nextId += lines.length;
     showSteps = s.showSteps;
     showGraph = s.showGraph;
@@ -164,10 +164,19 @@
     evalTimer = setTimeout(runEval, delay);
   }
 
+  /** Each line's block number, counted over every line (notes and empty lines too). */
+  let blockOf = $derived.by(() => {
+    let b = 0;
+    return lines.map((l, k) => (k > 0 && l.block ? ++b : b));
+  });
+
   async function runEval() {
     const math = lines.filter((l) => l.kind === "math" && l.src.trim());
+    // A maths line starts a block when the one sent before it sits in another block.
+    const blockById = new Map(lines.map((l, k) => [l.id, blockOf[k]]));
+    const starts = math.map((l, k) => k === 0 || blockById.get(l.id) !== blockById.get(math[k - 1].id));
     const seq = ++evalSeq;
-    const out = math.length ? await evaluateSheet(math.map((l) => l.src), $state.snapshot(settings)) : [];
+    const out = math.length ? await evaluateBlocks(math.map((l) => l.src), starts, $state.snapshot(settings)) : [];
     if (seq !== evalSeq) return;
     const next: Record<number, Outcome> = {};
     math.forEach((l, k) => (next[l.id] = out[k]));
@@ -271,10 +280,44 @@
 
   function insertAfter(id: number, kind: Line["kind"] = "math") {
     const k = lines.findIndex((l) => l.id === id);
-    const line: Line = { id: nextId++, kind, src: "" };
+    const line: Line = { id: nextId++, kind, src: "", block: false };
     lines.splice(k + 1, 0, line);
     changed();
     focusLine(line.id);
+  }
+
+  /**
+   * Enter: a new line in the same block. Enter on an empty line (so, the second Enter)
+   * starts a new block there instead.
+   */
+  function enter(id: number) {
+    const k = lines.findIndex((l) => l.id === id);
+    const line = lines[k];
+    if (k > 0 && !line.src.trim()) {
+      if (!line.block) {
+        line.block = true;
+        changed();
+      }
+      return;
+    }
+    insertAfter(id);
+  }
+
+  /** Backspace on an empty line: first join it to the block above, then remove it. */
+  function backspace(id: number) {
+    const k = lines.findIndex((l) => l.id === id);
+    if (k > 0 && lines[k].block) {
+      lines[k].block = false;
+      changed();
+      return;
+    }
+    remove(id);
+  }
+
+  /** The divider between two blocks: clicking it joins them. */
+  function joinBlock(line: Line) {
+    line.block = false;
+    changed();
   }
 
   function remove(id: number) {
@@ -307,7 +350,7 @@
   }
 
   function clearPaper() {
-    lines = [{ id: nextId++, kind: "math", src: "" }];
+    lines = [{ id: nextId++, kind: "math", src: "", block: true }];
     changed();
     focusLine(lines[0].id);
   }
@@ -325,7 +368,7 @@
       if (last.kind === "math" && !last.src) {
         line = last;
       } else {
-        line = { id: nextId++, kind: "math", src: "" };
+        line = { id: nextId++, kind: "math", src: "", block: false };
         lines.push(line);
       }
     }
@@ -370,10 +413,10 @@
         pin(current());
       } else if (e.key === "Enter" && !e.shiftKey) {
         e.preventDefault();
-        insertAfter(line.id);
+        enter(line.id);
       } else if (e.key === "Backspace" && !f.value) {
         e.preventDefault();
-        remove(line.id);
+        backspace(line.id);
       }
     };
     // MathLive reports when the caret tries to leave the field.
@@ -406,10 +449,10 @@
     const el = e.currentTarget as HTMLTextAreaElement;
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
-      insertAfter(line.id);
+      enter(line.id);
     } else if (e.key === "Backspace" && !line.src) {
       e.preventDefault();
-      remove(line.id);
+      backspace(line.id);
     } else if (e.key === "ArrowUp" && el.selectionStart === 0) {
       e.preventDefault();
       move(line.id, -1);
@@ -479,6 +522,9 @@
   <div class="sheet">
     {#each lines as line, k (line.id)}
       {@const r = results[line.id]}
+      {#if k > 0 && line.block}
+        <button class="block-gap" onclick={() => joinBlock(line)} title="New block: its equations are solved on their own. Click to join it to the block above." aria-label="Join with the block above"></button>
+      {/if}
       <div class="line" class:active={line.id === activeId} class:note={line.kind === "text"} data-line={line.id}>
         <button
           class="kind"
@@ -713,6 +759,25 @@
 
   .line.note {
     grid-template-columns: 30px minmax(0, 1fr);
+  }
+
+  /* Between blocks: a gap with a faint rule. */
+  .block-gap {
+    flex: none;
+    height: 22px;
+    margin: 2px 0;
+    padding: 0;
+    border: none;
+    background: linear-gradient(var(--line), var(--line)) center / calc(100% - 24px) 1px no-repeat;
+    cursor: pointer;
+    opacity: 0.8;
+    transition: opacity 160ms;
+  }
+
+  .block-gap:hover,
+  .block-gap:focus-visible {
+    opacity: 1;
+    background-image: linear-gradient(var(--muted), var(--muted));
   }
 
   .kind {

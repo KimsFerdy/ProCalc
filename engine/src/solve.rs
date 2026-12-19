@@ -29,6 +29,7 @@ use crate::number::{RM, Value};
 use crate::sym::{self, Builder, Sym, add, div, mul, n, neg, pow, q};
 use crate::{AngleMode, EngineError, Method, Step};
 
+#[derive(Clone)]
 pub enum Root {
     Exact(Sym),
     /// A root found numerically.
@@ -57,6 +58,7 @@ impl SymChain {
     }
 }
 
+#[derive(Clone)]
 pub enum Outcome {
     /// Already written out: an inequality's intervals, a region.
     Text { latex: String, text: String, decimal: Option<(String, String)> },
@@ -70,6 +72,7 @@ pub enum Outcome {
     Sets(Vec<Vec<Root>>),
 }
 
+#[derive(Clone)]
 pub struct Solution {
     pub vars: Vec<String>,
     pub outcome: Outcome,

@@ -120,6 +120,22 @@ export async function evaluateSheet(lines: string[], settings: Settings): Promis
   }
 }
 
+/**
+ * Evaluates the Paper's maths lines split into blocks (`starts[i]`: line i begins one).
+ * A block's equations are solved as one system and its other lines use the values found;
+ * definitions carry down the whole sheet.
+ */
+export async function evaluateBlocks(lines: string[], starts: boolean[], settings: Settings): Promise<Outcome[]> {
+  try {
+    const out = await invoke<({ Ok: Answer } | { Err: EngineError })[]>("evaluate_blocks", { lines, starts, settings });
+    return out.map((r) => ("Ok" in r ? { ok: true, answer: r.Ok } : { ok: false, error: r.Err }));
+  } catch (e) {
+    console.error("evaluate_blocks failed", e);
+    const error = { message: String(e), position: null };
+    return lines.map(() => ({ ok: false, error }));
+  }
+}
+
 // ---------- Geometry workspace ----------
 
 export type FigureKind = "triangle" | "rectangle" | "square" | "polygon" | "circle";

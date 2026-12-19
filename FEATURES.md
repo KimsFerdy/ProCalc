@@ -12,7 +12,7 @@ scripts/check-features.sh                 # check this file and the test suite s
 **Legend:** `[x]` done and tested · `[~]` partly done · *(manual)* checked by hand, no automated test yet
 
 Test paths are relative to `engine/src/`: `tests::` is in `lib.rs`, `tests_symbolic::` in
-`tests_symbolic.rs`, `tests_defs::` in `tests_defs.rs`, `tests_complex::` in
+`tests_symbolic.rs`, `tests_defs::` in `tests_defs.rs`, `tests_blocks::` in `tests_blocks.rs`, `tests_complex::` in
 `tests_complex.rs`, `tests_units::` in `tests_units.rs`, `tests_calculus::` in `tests_calculus.rs`,
 `tests_solve::` in `tests_solve.rs`, `tests_steps::` in `tests_steps.rs`, `tests_plot::` in `tests_plot.rs`,
 `tests_inequalities::` in `tests_inequalities.rs`, `tests_numtheory::` in `tests_numtheory.rs`,
@@ -38,6 +38,9 @@ Test paths are relative to `engine/src/`: `tests::` is in `lib.rs`, `tests_symbo
 - [x] Parameters shadow variables; a function sees only earlier definitions — `tests_defs::function_scope_rules`
 - [x] Bad definitions are clear errors (`sin := 3`, `xy := 3`, `x = 5`); earlier lines that broke are skipped — `tests_defs::bad_definitions_are_errors`, `tests_defs::broken_earlier_lines_are_skipped`
 - [x] Deeply nested functions stop with an error instead of hanging — `tests_defs::deeply_nested_functions_stop_quickly`
+- [x] Paper blocks: a block's equations that share a letter are solved as one system (`x = 1 + y`, `y = 5` → x = 6, y = 5), each equation line showing its own letters; the block's other lines use the values found, wherever they sit — `tests_blocks::block_equations_solve_as_one_system`, `tests_blocks::block_values_reach_lines_above_the_equations`, `tests_blocks::block_lines_show_only_their_letters`
+- [x] Found values stay in their block; `:=` definitions carry down the whole sheet, and one made in the block wins over a found value — `tests_blocks::block_values_stay_in_their_block`, `tests_blocks::definitions_carry_across_blocks`, `tests_blocks::block_definition_beats_a_found_value`, `tests_blocks::block_definitions_use_found_values_when_read`
+- [x] Equations without a shared letter, ODEs and lines with errors answer as they would alone; a contradictory block has no solution — `tests_blocks::unrelated_equations_in_a_block_stay_separate`, `tests_blocks::one_line_blocks_match_the_old_sheet`, `tests_blocks::odes_and_errors_inside_a_block`, `tests_blocks::contradictory_block_has_no_solution`
 - [x] `i` (and MathLive's `\imaginaryI`, `\imaginaryJ`) is the imaginary unit; `i_1`, `e_1` are variables — `tests_complex::i_squared_is_minus_one`, `tests_complex::i_with_a_subscript_is_a_variable`
 
 ## 2b. Complex numbers
@@ -268,6 +271,7 @@ Test paths are relative to `engine/src/`: `tests::` is in `lib.rs`, `tests_symbo
 - [~] *(manual)* Layout: the Paper is the page (fills everything under the header); history in a drawer from the History button, whose count pulses on a pin; tips behind ⓘ; Graph sits above the lines with a divider — built, not yet checked by hand
 - [~] *(manual)* Subject menu on the ProCalc title: Math now; Physics, Engineering and Finance shown as coming soon; Math's workspaces (Paper, Geometry; Unit circle coming soon) in the same menu; remembered between launches — built, not yet checked by hand
 - [~] *(manual)* Projects: New, Open, Save, Save as, Recent (Ctrl+N/O/S, Ctrl+Shift+S); `.pcmath` files that record their subject (other subjects explain themselves); unsaved dot and autosave once saved; Settings dialog with the length unit — built, not yet checked by hand
+- [~] *(manual)* Paper blocks: Enter adds a line to the block, a second Enter (on the empty line) starts a new block with a gap and a faint rule; Backspace on an empty first line of a block joins it to the one above, as does clicking the rule; blocks are saved in `.pcmath` files, and files from before blocks open with each line its own block — built, not yet checked by hand
 - [x] *(manual)* MathLive input with live preview while typing
 - [x] *(manual)* Enter saves to history; history persists between launches
 - [x] *(manual)* DEG/RAD toggle and a digits picker (16 to 1000)

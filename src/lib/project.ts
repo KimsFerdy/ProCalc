@@ -28,6 +28,24 @@ export const SUBJECTS: Subject[] = [
 export interface PaperLine {
   kind: "math" | "text";
   src: string;
+  /** Starts a new block (double Enter). Always written, so files from before blocks can be told apart. */
+  block: boolean;
+}
+
+/**
+ * Reads saved Paper lines. Files from before blocks have no `block` on any line: there every
+ * line becomes its own block, so their equations aren't suddenly solved together.
+ */
+export function normalizeLines(raw: unknown): PaperLine[] {
+  if (!Array.isArray(raw)) return [];
+  const legacy = !raw.some((l: any) => typeof l?.block === "boolean");
+  return raw
+    .filter((l: any) => typeof l?.src === "string")
+    .map((l: any, k: number) => ({
+      kind: l.kind === "text" ? "text" : "math",
+      src: l.src,
+      block: k === 0 || legacy || l.block === true,
+    }));
 }
 
 /** What a Paper holds: its lines and how its view was left. */
@@ -129,9 +147,7 @@ export function parseProject(text: string): Project {
   if (!subject.ready) {
     throw new Error(`This is a ${subject.name} project (.${subject.extension}). ${subject.name} isn't available in this version of ProCalc yet.`);
   }
-  const lines = Array.isArray(data.paper?.lines)
-    ? data.paper.lines.filter((l: any) => typeof l?.src === "string").map((l: any) => ({ kind: l.kind === "text" ? "text" : "math", src: l.src }))
-    : [];
+  const lines = normalizeLines(data.paper?.lines);
   const view = data.paper?.view;
   const okView = view && ["xMin", "xMax", "yMin", "yMax"].every((k) => Number.isFinite(view[k]));
   return {
@@ -147,7 +163,7 @@ export function parseProject(text: string): Project {
     geometry: parseFigure(data.geometry),
     unitCircle: Number.isFinite(data.unitCircle?.deg) ? { deg: data.unitCircle.deg, snap: data.unitCircle.snap !== false } : null,
     paper: {
-      lines: lines.length ? lines : [{ kind: "math", src: "" }],
+      lines: lines.length ? lines : [{ kind: "math", src: "", block: true }],
       showSteps: data.paper?.showSteps === true,
       showGraph: data.paper?.showGraph === true,
       graphShare: Number.isFinite(data.paper?.graphShare) ? data.paper.graphShare : 58,

@@ -5,6 +5,7 @@
 //! arbitrary-precision floating point with a user-chosen number of digits.
 
 pub(crate) mod ast;
+mod blocks;
 mod calculus;
 mod complex;
 mod defs;
@@ -29,6 +30,8 @@ mod stats;
 mod sums;
 mod sym;
 mod units;
+#[cfg(test)]
+mod tests_blocks;
 #[cfg(test)]
 mod tests_calculus;
 #[cfg(test)]
@@ -209,6 +212,8 @@ pub fn evaluate_sheet(lines: &[String], settings: &Settings) -> Vec<Result<Answe
     let mut env = defs::Env::default();
     lines.iter().map(|line| evaluate_in(&mut env, line, &mut ev, settings)).collect()
 }
+
+pub use blocks::evaluate_blocks;
 
 /// Evaluates one line against `env`, adding it to `env` if it is a definition.
 fn evaluate_in(

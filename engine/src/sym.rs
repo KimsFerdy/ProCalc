@@ -557,7 +557,10 @@ impl Builder<'_> {
                 number::parse_exact(s).ok_or_else(|| EngineError::new(format!("Bad number '{s}'")))?,
             ),
             Expr::Const(c) => Sym::Const(*c),
-            Expr::Var(v) => self.env.vars.get(v).cloned().unwrap_or_else(|| Sym::Var(v.clone())),
+            Expr::Var(v) => self.env.vars.get(v).cloned().unwrap_or_else(|| match crate::units::constant(v) {
+                Some(c) => Sym::Unit(c.into()),
+                None => Sym::Var(v.clone()),
+            }),
             Expr::Unit(u) => Sym::Unit(u.clone()),
             // In a differential equation y, y', y'' stand for themselves.
             Expr::OdeFn { name, order, at: None, .. } => Sym::Var(format!("{name}{}", "'".repeat(*order as usize))),

@@ -120,3 +120,35 @@ fn unit_errors() {
     assert!(evaluate("\\to\\mathrm{m}", &Settings::default()).is_err());
     assert!(evaluate("\\operatorname{floor}(2.5\\,\\mathrm{m})", &Settings::default()).is_err());
 }
+
+#[test]
+fn physical_constants() {
+    // Constants keep their symbol, like units, until converted.
+    assert_eq!(exact(r"2\,\mathrm{kg}\cdot c_{0}^{2}"), r"2\,c_{0}^{2}\,\mathrm{kg}");
+    assert_eq!(dec(r"1\,\mathrm{kg}\cdot c_0^2\to J"), "89875517873681764 J");
+    assert_eq!(dec(r"c_0\to km/s"), "299792.458 km/s");
+    assert_eq!(dec(r"70\,\mathrm{kg}\cdot g_n\to N"), "686.4655 N");
+    // A green photon: E = h·f.
+    let photon = dec(r"h_P\cdot5\times10^{14}\,\mathrm{Hz}\to eV");
+    assert!(photon.starts_with("2.0678") && photon.ends_with(" eV"), "{photon}");
+    assert_eq!(photon, dec(r"h_{P}\cdot5\times10^{14}\,\mathrm{Hz}\to eV"));
+    assert_eq!(dec(r"k_B\cdot300\,\mathrm{K}\to J"), "4.141947e-21 J");
+    assert_eq!(dec(r"2\,\mathrm{mol}\cdot N_A"), "1.204428152e24");
+    // k_B·N_A is the gas constant R.
+    assert_eq!(dec(r"k_B N_A\to J/(mol\,K)"), "8.31446261815324 J/(K·mol)");
+    // Plain c, g and h are untouched: a variable, grams, hours.
+    assert!(calc("c+1").symbolic);
+    assert_eq!(dec(r"1\,\mathrm{h}\to s"), "3600 s");
+}
+
+#[test]
+fn definitions_override_constants() {
+    let defs = vec!["k_{B}:=2".to_string()];
+    let a = evaluate_with("3k_{B}", &defs, &Settings::default()).unwrap();
+    assert_eq!(a.exact_latex.as_deref(), Some("6"));
+}
+
+#[test]
+fn constants_check_dimensions() {
+    assert!(error(r"c_0\to N").contains("different things"));
+}

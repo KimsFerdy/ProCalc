@@ -115,7 +115,21 @@ const BASES: &[Base] = &[
     other("Torr", PRESSURE, "101325/760"),
     other("BTU", ENERGY, "1055.05585262"),
     other("hp", POWER, "745.69987158227022"),
+    // Physical constants (see `constant`). All are exact in SI.
+    other("c_0", SPEED, "299792458"),
+    other("g_n", [1, 0, -2, 0, 0, 0, 0], "9.80665"),
+    other("h_P", [2, 1, -1, 0, 0, 0, 0], "6.62607015e-34"),
+    other("k_B", [2, 1, -2, 0, -1, 0, 0], "1.380649e-23"),
+    other("N_A", [0, 0, 0, 0, 0, -1, 0], "6.02214076e23"),
 ];
+
+/// A physical constant written as a variable (`c_{0}`, `k_B`), as its unit name. Constants act
+/// like units: 2 kg·c₀² keeps the symbol until converted. A user definition of the same name
+/// wins, because the builder looks up definitions first.
+pub fn constant(var: &str) -> Option<&'static str> {
+    let plain: String = var.chars().filter(|c| !matches!(c, '{' | '}')).collect();
+    ["c_0", "g_n", "h_P", "k_B", "N_A"].into_iter().find(|c| *c == plain)
+}
 
 /// Longer prefixes first, so "da" wins over "d".
 const PREFIXES: &[(&str, i32)] = &[
@@ -221,6 +235,10 @@ fn def(name: &str) -> UnitDef {
 
 /// `\mathrm{km}`, `\mu\mathrm{m}`, `\mathrm{k}\Omega`, `{}^{\circ}\mathrm{C}`
 pub fn unit_latex(name: &str) -> String {
+    // Constants print the way they are typed, so the answer reads back in: c_{0}, k_{B}.
+    if let Some((head, sub)) = name.split_once('_') {
+        return format!("{head}_{{{sub}}}");
+    }
     if let Some(rest) = name.strip_prefix('°') {
         return format!("{{}}^{{\\circ}}\\mathrm{{{rest}}}");
     }

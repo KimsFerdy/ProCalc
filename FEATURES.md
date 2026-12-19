@@ -84,6 +84,7 @@ Test paths are relative to `engine/src/`: `tests::` is in `lib.rs`, `tests_symbo
 - [x] Temperatures: 20 °C → °F converts with offsets; in J/(g·°C) a degree is a difference; mixing °C/°F/K in a sum is an error — `tests_units::temperatures`
 - [x] Definitions and variables carry units: `a := 9.81\,\mathrm{m/s^2}`, (x+2) m — `tests_units::units_with_definitions_and_variables`
 - [x] Clear errors: adding kg to m, converting m to s, units in sin or an exponent — `tests_units::unit_errors`
+- [x] Physical constants by subscripted name, exact in SI: `c_0` (speed of light), `g_n` (standard gravity), `h_P` (Planck), `k_B` (Boltzmann), `N_A` (Avogadro). They keep their symbol like units until converted (1 kg·c₀² → J); plain c, g and h keep their meaning, and a definition of the same name wins — `tests_units::physical_constants`, `tests_units::definitions_override_constants`, `tests_units::constants_check_dimensions`
 - [~] *(manual)* The app types common multi-letter units (kg, km, kWh…) as units, and `"` starts and ends a unit for the rest (`"m"`) — built, not yet checked by hand
 
 ## 2. Exact arithmetic

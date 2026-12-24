@@ -21,6 +21,7 @@ mod numtheory;
 mod ode;
 mod optimize;
 mod parser;
+mod physics;
 mod plot;
 mod poly;
 mod ratfunc;
@@ -51,6 +52,8 @@ mod tests_numtheory;
 #[cfg(test)]
 mod tests_ode;
 #[cfg(test)]
+mod tests_physics;
+#[cfg(test)]
 mod tests_plot;
 #[cfg(test)]
 mod tests_series;
@@ -69,6 +72,7 @@ use serde::{Deserialize, Serialize};
 
 pub use figure::{FigureInput, FigureResult, solve_figure};
 pub use parser::parse;
+pub use physics::{PhysicsInput, PhysicsResult, solve_physics};
 pub use plot::{Curve, CurveKind, View, plot_sheet};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]

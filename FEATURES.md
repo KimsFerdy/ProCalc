@@ -226,6 +226,13 @@ Test paths are relative to `engine/src/`: `tests::` is in `lib.rs`, `tests_symbo
 - [~] *(manual)* Constants picker: the twelve constants with names, values and which are exact, searchable; a click puts one on the Paper — built, not yet checked by hand
 - [~] *(manual)* `.pcphysics` projects keep the Physics Paper, the topic, the 2D/3D choice and the timeline's length and speed; switching subject leaves the open project, asking first if it's unsaved — built, not yet checked by hand
 
+**Kinematics** (the engine behind the Physics workspace; values may carry units, answers in SI):
+
+- [x] suvat: any three of s, u, v, a and t give the other two with formula and working; the first time when two fit; the motion along x over time — `tests_physics::suvat_any_three_give_the_other_two`
+- [x] suvat: what's missing, a fourth or fifth value checked against the rest, negative times and impossible values, wrong units — `tests_physics::suvat_missing_extra_and_conflicts`
+- [x] Projectiles from launch speed, angle and height (g assumed 9.80665 m/s² unless given): components, time to the top, maximum height, time of flight, range, landing speed and angle, and the path over time — `tests_physics::projectiles_without_drag`
+- [x] Projectiles with air drag kv² (k given, or from C_d, frontal area and air density), stepped with RK4 and checked against the closed form for a vertical throw — `tests_physics::projectiles_with_air_drag_by_rk4`
+
 ## 5f. Differential equations
 
 - [x] First-order linear by the integrating factor (`y'+y=x`, `xy'+y=x^2`); `y'`, `\frac{dy}{dx}`, `\frac{d}{dx}y`; t when the equation uses t; other letters are parameters — `tests_ode::first_order_linear_by_integrating_factor`

@@ -535,6 +535,28 @@ pub fn resolve(s: &Sym) -> Result<Quantity, EngineError> {
     Ok(tidy(split(s)?))
 }
 
+/// A typed value in coherent SI units, for solvers that expect one dimension (exponents of m,
+/// kg, s, A, K, mol, cd). A plain number is taken to be in SI already. On a mismatch, the
+/// error is the units it had ("km/h"), for the caller to put in a sentence.
+pub(crate) fn in_si(s: &Sym, want: [i8; 7]) -> Result<Sym, String> {
+    if !contains_unit(s) {
+        return Ok(s.clone());
+    }
+    let q = resolve(s).map_err(|e| e.message)?;
+    let wanted: Dims = want.map(|k| Q::from_integer(k.into()));
+    if q.dims() != wanted || has_offset(&q.units) {
+        return Err(units_text(&q.units));
+    }
+    let scale = q.scale();
+    Ok(mul(vec![q.value, scale]))
+}
+
+/// (LaTeX, text) for a product of units given as (name, exponent): [("m", 1), ("s", -2)].
+pub(crate) fn display_of(units: &[(&str, i64)]) -> (String, String) {
+    let map: BTreeMap<String, Q> = units.iter().map(|(u, e)| (u.to_string(), Q::from_integer((*e).into()))).collect();
+    display(&map)
+}
+
 /// Named units a product of coherent SI units is written as (kg·m/s² → N, J/s → W, W/V → A).
 const NAMED: &[&str] = &["N", "Pa", "J", "W", "C", "V", "Ω", "F", "H", "S", "T", "Wb", "m", "kg", "s", "A", "K", "mol"];
 

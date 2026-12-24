@@ -1,4 +1,4 @@
-use procalc_engine::{Answer, Curve, EngineError, FigureInput, FigureResult, Settings, View};
+use procalc_engine::{Answer, Curve, EngineError, FigureInput, FigureResult, PhysicsInput, PhysicsResult, Settings, View};
 
 /// Evaluates one expression (MathLive LaTeX or plain text) with the given settings,
 /// after the earlier definition lines in `defs` (oldest first).
@@ -30,6 +30,12 @@ fn plot_sheet(lines: Vec<String>, settings: Settings, view: View) -> Vec<Option<
 #[tauri::command]
 fn solve_figure(figure: FigureInput, settings: Settings) -> FigureResult {
     procalc_engine::solve_figure(&figure, &settings)
+}
+
+/// Solves a physics topic: every quantity with its working, and the motion over time.
+#[tauri::command]
+fn solve_physics(problem: PhysicsInput, settings: Settings) -> PhysicsResult {
+    procalc_engine::solve_physics(&problem, &settings)
 }
 
 /// Reads a project file (.pcmath, …) chosen in the Open dialog.
@@ -81,6 +87,7 @@ pub fn run() {
             evaluate_blocks,
             plot_sheet,
             solve_figure,
+            solve_physics,
             read_project,
             write_project,
             is_portable

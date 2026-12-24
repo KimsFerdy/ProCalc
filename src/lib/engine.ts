@@ -187,6 +187,59 @@ export async function solveFigure(figure: FigureInput, settings: Settings): Prom
   }
 }
 
+// ---------- Physics workspace ----------
+
+export type PhysicsTopic = "suvat" | "projectile";
+
+/** A topic and what was typed for each quantity by id (blank or missing = unknown). */
+export interface PhysicsInput {
+  topic: PhysicsTopic;
+  givens: Record<string, string>;
+}
+
+export interface PhysicsQuantity {
+  id: string;
+  name: string;
+  /** LaTeX symbol. */
+  symbol: string;
+  /** "assumed": a default (g, launch height 0, air density); "optional": may be left out. */
+  status: "given" | "assumed" | "found" | "unknown" | "optional";
+  /** SI units; angles in degrees. */
+  value: number | null;
+  unit_latex: string;
+  unit_text: string;
+  latex: string | null;
+  text: string | null;
+  formula: string | null;
+  steps: Step[];
+}
+
+/** Evenly spaced samples of the motion in SI units; straight-line motion is along x. */
+export interface Trajectory {
+  t: number[];
+  x: number[];
+  y: number[];
+  vx: number[];
+  vy: number[];
+  ax: number[];
+  ay: number[];
+}
+
+export interface PhysicsResult {
+  status: "solved" | "missing" | "conflict" | "error";
+  message: string;
+  quantities: PhysicsQuantity[];
+  trajectory: Trajectory | null;
+}
+
+export async function solvePhysics(problem: PhysicsInput, settings: Settings): Promise<PhysicsResult> {
+  try {
+    return await invoke<PhysicsResult>("solve_physics", { problem, settings });
+  } catch (e) {
+    return { status: "error", message: String(e), quantities: [], trajectory: null };
+  }
+}
+
 /** `defs`: earlier definition lines, oldest first, so later lines can use them. */
 export async function evaluate(input: string, defs: string[], settings: Settings): Promise<Outcome> {
   try {

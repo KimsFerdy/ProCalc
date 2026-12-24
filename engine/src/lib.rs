@@ -240,8 +240,11 @@ fn evaluate_line(
     ev.calls = 0;
     let mut indefinite = false;
     let mut series = false;
+    // A conversion (x → kg·m/s²) keeps the units asked for; anything else gets named units.
+    let mut asked_units = false;
     let (s, defines) = match parser::parse_statement(input, &env.func_names())? {
         ast::Stmt::Expr(expr) => {
+            asked_units = matches!(expr, ast::Expr::Convert(..));
             if let Some(answer) = number_answer(&expr, env, ev)? {
                 return Ok(answer);
             }
@@ -366,6 +369,7 @@ fn evaluate_line(
     }
     // Units come off first; the value is shown like any other, with the units after it.
     let q = units::resolve(&s)?;
+    let q = if asked_units { q } else { units::named(q) };
     let mut answer = value_answer(&q.value, settings, ev, defines)?;
     if q.units.is_empty() {
         return Ok(answer);

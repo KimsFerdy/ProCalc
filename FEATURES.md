@@ -88,6 +88,8 @@ Test paths are relative to `engine/src/`: `tests::` is in `lib.rs`, `tests_symbo
 - [x] Definitions and variables carry units: `a := 9.81\,\mathrm{m/s^2}`, (x+2) m — `tests_units::units_with_definitions_and_variables`
 - [x] Clear errors: adding kg to m, converting m to s, units in sin or an exponent — `tests_units::unit_errors`
 - [x] Physical constants by subscripted name, exact in SI: `c_0` (speed of light), `g_n` (standard gravity), `h_P` (Planck), `k_B` (Boltzmann), `N_A` (Avogadro). They keep their symbol like units until converted (1 kg·c₀² → J); plain c, g and h keep their meaning, and a definition of the same name wins — `tests_units::physical_constants`, `tests_units::definitions_override_constants`, `tests_units::constants_check_dimensions`
+- [x] More constants (CODATA 2022): `G_N` (gravitation), `q_e` (elementary charge, exact), `\varepsilon_0` or `ε_0` (electric), `\mu_0` or `μ_0` (magnetic), `m_e` and `m_p` (electron and proton mass), `\hbar` or `ħ` (h/2π, exactly) — `tests_units::more_physical_constants`
+- [x] Named units without asking: kg·m/s² → N, J/s → W, A·s → C, W/V → A when the units are coherent SI; N·m stays (torque), prefixed units stay, and a conversion keeps the units asked for — `tests_units::nicer_units_without_asking`
 - [~] *(manual)* The app types common multi-letter units (kg, km, kWh…) as units, and `"` starts and ends a unit for the rest (`"m"`) — built, not yet checked by hand
 
 ## 2. Exact arithmetic
@@ -324,7 +326,7 @@ Deliberate simplifications, so they don't get mistaken for bugs:
   defined; the interval check before F(b) − F(a) samples 33 points, so a pole between two
   samples could slip past.
 - **Integrals of degree-mode trig** carry 180/π factors, as they should, which can look surprising.
-- **Results keep the units they were built from** (kg·m/s² stays that way) until converted.
+- **Named units only from coherent SI**: kg·m/s² becomes N, but kN·m or g·cm/s² keep the units they were built from until converted.
 - **Powers of complex numbers above 64** ((1+i)¹⁰⁰) stay as a power in the exact form; the
   decimal is still computed.
 - **Definitions are eager:** `x := 3y` stores 3y as it was, and a function body uses the values

@@ -152,3 +152,41 @@ fn definitions_override_constants() {
 fn constants_check_dimensions() {
     assert!(error(r"c_0\to N").contains("different things"));
 }
+
+#[test]
+fn more_physical_constants() {
+    // An electron through 1 V gains 1 eV.
+    assert_eq!(dec(r"q_e\cdot1\,\mathrm{V}\to eV"), "1 eV");
+    // Weight of 1 kg at the Earth's surface from G·M/r².
+    let g = dec(r"\frac{G_N\cdot5.972\times10^{24}\,\mathrm{kg}}{(6.371\times10^{6}\,\mathrm{m})^{2}}\to m/s^2");
+    assert!(g.starts_with("9.8") && g.ends_with(" m/s^2"), "{g}");
+    // c² = 1/(ε₀μ₀).
+    let c = dec(r"\frac{1}{\sqrt{\varepsilon_0\mu_0}}\to m/s");
+    assert!(c.starts_with("29979245") && c.ends_with(" m/s"), "{c}");
+    assert_eq!(dec(r"\frac{1}{\sqrt{ε_0 μ_0}}\to m/s"), c);
+    // Proton-to-electron mass ratio.
+    let ratio = dec(r"\frac{m_p}{m_e}");
+    assert!(ratio.starts_with("1836.15"), "{ratio}");
+    // ħ = h/2π, exactly.
+    let hbar = dec(r"\hbar\to J\,s");
+    assert!(hbar.starts_with("1.05457181") && hbar.ends_with(" J·s"), "{hbar}");
+    assert_eq!(dec(r"2\pi\hbar\to J\,s"), dec(r"h_P\to J\,s"));
+    assert_eq!(dec(r"\frac{h_P}{\hbar}"), dec(r"2\pi"));
+    assert_eq!(exact(r"3\hbar"), r"3\,\hbar");
+}
+
+#[test]
+fn nicer_units_without_asking() {
+    assert_eq!(exact(r"2\,\mathrm{kg}\cdot3\,\mathrm{m}/\mathrm{s}^{2}"), r"6\,\mathrm{N}");
+    assert_eq!(dec(r"\frac{10\,\mathrm{J}}{2\,\mathrm{s}}"), "5 W");
+    assert_eq!(dec(r"2\,\mathrm{A}\cdot3\,\mathrm{s}"), "6 C");
+    assert_eq!(dec(r"\frac{12\,\mathrm{W}}{4\,\mathrm{V}}"), "3 A");
+    assert_eq!(dec(r"5\,\mathrm{kg}\cdot\mathrm{m}^{2}/\mathrm{s}^{2}"), "5 J");
+    // Torque stays N·m; a conversion keeps the units asked for.
+    assert_eq!(dec(r"4\,\mathrm{N}\cdot2\,\mathrm{m}"), "8 N·m");
+    assert_eq!(dec(r"6\,\mathrm{N}\to kg\,m/s^2"), "6 kg·m/s^2");
+    // No single named unit, prefixed units and constants: unchanged.
+    assert_eq!(dec(r"3\,\mathrm{m}/\mathrm{s}"), "3 m/s");
+    assert_eq!(dec(r"2\,\mathrm{kN}\cdot\mathrm{m}"), "2 kN·m");
+    assert_eq!(dec(r"3\,\mathrm{km}/\mathrm{s}"), "3 km/s");
+}

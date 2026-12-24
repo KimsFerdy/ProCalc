@@ -27,7 +27,7 @@ const GREEK: &[&str] = &[
     "alpha", "beta", "gamma", "delta", "epsilon", "varepsilon", "zeta", "eta", "theta",
     "vartheta", "iota", "kappa", "lambda", "mu", "nu", "xi", "rho", "sigma", "tau", "upsilon",
     "phi", "varphi", "chi", "psi", "omega", "Gamma", "Delta", "Theta", "Lambda", "Xi", "Phi",
-    "Psi", "Omega", "ell",
+    "Psi", "Omega", "ell", "hbar",
 ];
 
 /// Commands that only affect spacing or delimiter sizing.

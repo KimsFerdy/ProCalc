@@ -30,14 +30,16 @@ struct Base {
     /// For °C and °F: absolute zero measured in the unit, negated (273.15 for °C), so that
     /// kelvin = (x + zero)·scale.
     zero: Option<&'static str>,
+    /// Power of π in the size (−1 for ħ = h/2π), which the decimal scale can't hold exactly.
+    pi: i8,
 }
 
 const fn si(name: &'static str, dims: [i8; 7], scale: &'static str) -> Base {
-    Base { name, dims, scale, prefixes: true, zero: None }
+    Base { name, dims, scale, prefixes: true, zero: None, pi: 0 }
 }
 
 const fn other(name: &'static str, dims: [i8; 7], scale: &'static str) -> Base {
-    Base { name, dims, scale, prefixes: false, zero: None }
+    Base { name, dims, scale, prefixes: false, zero: None, pi: 0 }
 }
 
 const LENGTH: [i8; 7] = [1, 0, 0, 0, 0, 0, 0];
@@ -83,8 +85,8 @@ const BASES: &[Base] = &[
     si("Wh", ENERGY, "3600"),
     si("Da", MASS, "1.66053906660e-27"),
     // Temperatures with an offset.
-    Base { name: "°C", dims: TEMP, scale: "1", prefixes: false, zero: Some("273.15") },
-    Base { name: "°F", dims: TEMP, scale: "5/9", prefixes: false, zero: Some("459.67") },
+    Base { name: "°C", dims: TEMP, scale: "1", prefixes: false, zero: Some("273.15"), pi: 0 },
+    Base { name: "°F", dims: TEMP, scale: "5/9", prefixes: false, zero: Some("459.67"), pi: 0 },
     // Time.
     other("min", TIME, "60"),
     other("h", TIME, "3600"),
@@ -115,20 +117,49 @@ const BASES: &[Base] = &[
     other("Torr", PRESSURE, "101325/760"),
     other("BTU", ENERGY, "1055.05585262"),
     other("hp", POWER, "745.69987158227022"),
-    // Physical constants (see `constant`). All are exact in SI.
+    // Physical constants (see `CONSTANTS`). The first six are exact in SI (2019); the rest are
+    // CODATA 2022 values.
     other("c_0", SPEED, "299792458"),
     other("g_n", [1, 0, -2, 0, 0, 0, 0], "9.80665"),
     other("h_P", [2, 1, -1, 0, 0, 0, 0], "6.62607015e-34"),
     other("k_B", [2, 1, -2, 0, -1, 0, 0], "1.380649e-23"),
     other("N_A", [0, 0, 0, 0, 0, -1, 0], "6.02214076e23"),
+    other("q_e", [0, 0, 1, 1, 0, 0, 0], "1.602176634e-19"),
+    Base { name: "ħ", dims: [2, 1, -1, 0, 0, 0, 0], scale: "6.62607015e-34/2", prefixes: false, zero: None, pi: -1 },
+    other("G_N", [3, -1, -2, 0, 0, 0, 0], "6.67430e-11"),
+    other("ε_0", [-3, -1, 4, 2, 0, 0, 0], "8.8541878188e-12"),
+    other("μ_0", [1, 1, -2, -2, 0, 0, 0], "1.25663706127e-6"),
+    other("m_e", MASS, "9.1093837139e-31"),
+    other("m_p", MASS, "1.67262192595e-27"),
 ];
 
-/// A physical constant written as a variable (`c_{0}`, `k_B`), as its unit name. Constants act
-/// like units: 2 kg·c₀² keeps the symbol until converted. A user definition of the same name
-/// wins, because the builder looks up definitions first.
+/// Physical constants written as variables: unit name, the ways it can be typed (braces
+/// dropped), and its LaTeX.
+pub const CONSTANTS: &[(&str, &[&str], &str)] = &[
+    ("c_0", &["c_0"], "c_{0}"),
+    ("g_n", &["g_n"], "g_{n}"),
+    ("h_P", &["h_P"], "h_{P}"),
+    ("ħ", &["\\hbar", "ħ"], "\\hbar"),
+    ("k_B", &["k_B"], "k_{B}"),
+    ("N_A", &["N_A"], "N_{A}"),
+    ("q_e", &["q_e"], "q_{e}"),
+    ("G_N", &["G_N"], "G_{N}"),
+    ("ε_0", &["\\varepsilon_0", "\\epsilon_0", "ε_0", "ϵ_0"], "\\varepsilon_{0}"),
+    ("μ_0", &["\\mu_0", "μ_0", "µ_0"], "\\mu_{0}"),
+    ("m_e", &["m_e"], "m_{e}"),
+    ("m_p", &["m_p"], "m_{p}"),
+];
+
+/// A physical constant written as a variable (`c_{0}`, `k_B`, `\hbar`), as its unit name.
+/// Constants act like units: 2 kg·c₀² keeps the symbol until converted. A user definition of
+/// the same name wins, because the builder looks up definitions first.
 pub fn constant(var: &str) -> Option<&'static str> {
     let plain: String = var.chars().filter(|c| !matches!(c, '{' | '}')).collect();
-    ["c_0", "g_n", "h_P", "k_B", "N_A"].into_iter().find(|c| *c == plain)
+    CONSTANTS.iter().find(|(_, typed, _)| typed.contains(&plain.as_str())).map(|(name, _, _)| *name)
+}
+
+fn is_constant(unit: &str) -> bool {
+    CONSTANTS.iter().any(|(name, _, _)| *name == unit)
 }
 
 /// Longer prefixes first, so "da" wins over "d".
@@ -197,6 +228,19 @@ struct UnitDef {
     dims: [i8; 7],
     scale: Q,
     zero: Option<Q>,
+    pi: i8,
+}
+
+impl UnitDef {
+    /// The exact size in SI base units, π factor included.
+    fn size(&self) -> Sym {
+        let s = Sym::Num(self.scale.clone());
+        if self.pi == 0 { s } else { mul(vec![s, powq(Sym::Const(crate::ast::Const::Pi), &Q::from_integer(self.pi.into()))]) }
+    }
+
+    fn log_size(&self) -> f64 {
+        log10(&self.scale) + f64::from(self.pi) * std::f64::consts::PI.log10()
+    }
 }
 
 fn parse_decimal(s: &str) -> Q {
@@ -228,6 +272,7 @@ fn def(name: &str) -> UnitDef {
         dims: b.dims,
         scale: parse_scale(b.scale) * num_traits::pow::Pow::pow(&ten, k),
         zero: b.zero.map(parse_decimal),
+        pi: b.pi,
     }
 }
 
@@ -236,8 +281,8 @@ fn def(name: &str) -> UnitDef {
 /// `\mathrm{km}`, `\mu\mathrm{m}`, `\mathrm{k}\Omega`, `{}^{\circ}\mathrm{C}`
 pub fn unit_latex(name: &str) -> String {
     // Constants print the way they are typed, so the answer reads back in: c_{0}, k_{B}.
-    if let Some((head, sub)) = name.split_once('_') {
-        return format!("{head}_{{{sub}}}");
+    if let Some((_, _, latex)) = CONSTANTS.iter().find(|(n, _, _)| *n == name) {
+        return (*latex).to_string();
     }
     if let Some(rest) = name.strip_prefix('°') {
         return format!("{{}}^{{\\circ}}\\mathrm{{{rest}}}");
@@ -347,12 +392,12 @@ impl Quantity {
 
     /// Size of the units in SI base units, exactly (√km is a surd).
     fn scale(&self) -> Sym {
-        mul(self.units.iter().map(|(u, e)| powq(Sym::Num(def(u).scale), e)).collect())
+        mul(self.units.iter().map(|(u, e)| powq(def(u).size(), e)).collect())
     }
 
     /// log₁₀ of the size, for choosing the largest unit.
     fn log_scale(&self) -> f64 {
-        self.units.iter().map(|(u, e)| log10(&def(u).scale) * e.to_f64().unwrap_or(0.0)).sum()
+        self.units.iter().map(|(u, e)| def(u).log_size() * e.to_f64().unwrap_or(0.0)).sum()
     }
 
     fn unit_sym(&self) -> Sym {
@@ -466,13 +511,13 @@ fn tidy(q: Quantity) -> Quantity {
     for (_, names) in groups.into_iter().filter(|(_, v)| v.len() > 1) {
         let keep = names
             .iter()
-            .max_by(|a, b| log10(&def(a).scale).total_cmp(&log10(&def(b).scale)))
+            .max_by(|a, b| def(a).log_size().total_cmp(&def(b).log_size()))
             .cloned()
             .expect("group is non-empty");
-        let keep_scale = def(&keep).scale;
+        let keep_size = def(&keep).size();
         for u in names.into_iter().filter(|u| *u != keep) {
             let e = units.remove(&u).expect("unit is in the map");
-            value = mul(vec![value, powq(Sym::Num(def(&u).scale / &keep_scale), &e)]);
+            value = mul(vec![value, powq(ratio(def(&u).size(), keep_size.clone()), &e)]);
             *units.entry(keep.clone()).or_insert_with(Q::zero) += e;
         }
     }
@@ -488,6 +533,30 @@ fn tidy(q: Quantity) -> Quantity {
 /// The expression as a single value times a single product of units.
 pub fn resolve(s: &Sym) -> Result<Quantity, EngineError> {
     Ok(tidy(split(s)?))
+}
+
+/// Named units a product of coherent SI units is written as (kg·m/s² → N, J/s → W, W/V → A).
+const NAMED: &[&str] = &["N", "Pa", "J", "W", "C", "V", "Ω", "F", "H", "S", "T", "Wb", "m", "kg", "s", "A", "K", "mol"];
+
+/// Rewrites a product of several coherent SI units (all of size 1: no prefixes other than kg,
+/// no constants) as the one named unit with the same dimension. N·m stays as it is, because it
+/// is also the unit of torque.
+pub fn named(q: Quantity) -> Quantity {
+    let coherent = |u: &str| {
+        let d = def(u);
+        d.scale.is_one() && d.zero.is_none() && d.pi == 0 && !is_constant(u)
+    };
+    let torque = q.units.len() == 2 && q.units.get("N").is_some_and(Q::is_one) && q.units.get("m").is_some_and(Q::is_one);
+    if q.units.len() < 2 || torque || !q.units.keys().all(|u| coherent(u)) {
+        return q;
+    }
+    let dims = q.dims();
+    let Some(target) = NAMED.iter().find(|u| {
+        def(u).dims.iter().zip(&dims).all(|(k, d)| Q::from_integer((*k).into()) == *d)
+    }) else {
+        return q;
+    };
+    Quantity { value: q.value, units: BTreeMap::from([((*target).to_string(), Q::one())]) }
 }
 
 /// A lone °C, °F or K (power 1), which converts with offsets.

@@ -4,6 +4,7 @@
   import Paper from "$lib/Paper.svelte";
   import Geometry from "$lib/Geometry.svelte";
   import UnitCircle from "$lib/UnitCircle.svelte";
+  import Physics from "$lib/Physics.svelte";
   import Splitter from "$lib/Splitter.svelte";
   import { layout, LAYOUT_DEFAULTS, saveLayout, clampSize } from "$lib/layout.svelte";
   import { ask } from "@tauri-apps/plugin-dialog";
@@ -18,6 +19,7 @@
     { id: "dark", name: "Dark" },
   ];
   import {
+    blankPaper,
     chooseOpenPath,
     chooseSavePath,
     forgetRecent,
@@ -47,7 +49,7 @@
   /** The subject areas ProCalc covers; only the ready ones can be chosen. */
   const MODES = [
     { id: "math", name: "Math", icon: "∑", blurb: "Algebra, calculus, matrices, statistics", ready: true },
-    { id: "physics", name: "Physics", icon: "⚛", blurb: "Mechanics, waves, electricity", ready: false },
+    { id: "physics", name: "Physics", icon: "⚛", blurb: "Mechanics first: motion and forces", ready: true },
     { id: "engineering", name: "Engineering", icon: "⚙", blurb: "Circuits, structures, signals", ready: false },
     { id: "finance", name: "Finance", icon: "%", blurb: "Interest, loans, investments", ready: false },
   ];
@@ -71,21 +73,36 @@
   let modeOpen = $state(false);
   const currentMode = $derived(MODES.find((m) => m.id === mode) ?? MODES[0]);
 
-  function chooseMode(id: string) {
-    const m = MODES.find((x) => x.id === id);
-    if (!m?.ready) return;
-    mode = id;
-    modeOpen = false;
+  function rememberMode() {
     try {
-      localStorage.setItem(MODE_KEY, id);
+      localStorage.setItem(MODE_KEY, mode);
     } catch {
       /* storage unavailable: the mode just won't persist */
     }
   }
 
+  /**
+   * A project belongs to one subject, so switching subject leaves the open project (asking
+   * first if it has unsaved changes). Each subject's Paper keeps its own lines meanwhile.
+   */
+  async function chooseMode(id: string) {
+    const m = MODES.find((x) => x.id === id);
+    modeOpen = false;
+    if (!m?.ready || id === mode) return;
+    if (!(await confirmDiscard())) return;
+    clearTimeout(autosaveTimer);
+    mode = id;
+    rememberMode();
+    projectPath = null;
+    await tick();
+    savedSnapshot = currentSnapshot = snapshot();
+    save();
+  }
+
   let workspace = $state<Workspace>("paper");
   let geometry = $state<Geometry | undefined>();
   let unitCircle = $state<UnitCircle | undefined>();
+  let physics = $state<Physics | undefined>();
   const currentWorkspace = $derived(WORKSPACES.find((w) => w.id === workspace) ?? WORKSPACES[0]);
 
   function chooseWorkspace(id: string) {
@@ -199,7 +216,8 @@
   }
 
   function reuse(latex: string) {
-    paper?.insert(latex);
+    if (mode === "physics") physics?.insert(latex);
+    else paper?.insert(latex);
   }
 
   async function copy(entry: Entry) {
@@ -248,6 +266,10 @@
   }
 
   function currentProject(): Project | null {
+    if (mode === "physics") {
+      const state = physics?.getPaper();
+      return state && physics ? makeProject(mode, projectSettings(), "paper", state, null, null, physics.getState()) : null;
+    }
     const state = paper?.getState();
     return state ? makeProject(mode, projectSettings(), workspace, state, geometry?.getState() ?? null, unitCircle?.getState() ?? null) : null;
   }
@@ -334,9 +356,14 @@
   async function newProject() {
     fileOpen = false;
     if (!(await confirmDiscard())) return;
-    paper?.setState({ lines: [{ kind: "math", src: "", block: true }], showSteps: false, showGraph: false, graphShare: 58, view: { xMin: -10, xMax: 10, yMin: -6, yMax: 6 } });
-    geometry?.setState(null);
-    unitCircle?.setState(null);
+    if (mode === "physics") {
+      physics?.setPaper(blankPaper());
+      physics?.setState(null);
+    } else {
+      paper?.setState(blankPaper());
+      geometry?.setState(null);
+      unitCircle?.setState(null);
+    }
     projectPath = null;
     savedSnapshot = currentSnapshot = snapshot();
     save();
@@ -352,11 +379,18 @@
       settings.digits = p.settings.digits;
       settings.angle = p.settings.angle;
       lengthUnit = p.settings.lengthUnit;
+      clearTimeout(autosaveTimer);
       mode = p.subject;
-      paper?.setState(p.paper);
-      geometry?.setState(p.geometry);
-      unitCircle?.setState(p.unitCircle);
-      chooseWorkspace(p.workspace);
+      rememberMode();
+      if (mode === "physics") {
+        physics?.setPaper(p.paper);
+        physics?.setState(p.physics);
+      } else {
+        paper?.setState(p.paper);
+        geometry?.setState(p.geometry);
+        unitCircle?.setState(p.unitCircle);
+        chooseWorkspace(p.workspace);
+      }
       projectPath = chosen;
       savedSnapshot = currentSnapshot = snapshot();
       recent = rememberRecent(chosen);
@@ -743,6 +777,12 @@
           sin, cos and tan as lengths, their exact values at the standard angles, and the matching points on the sine and
           cosine graphs.
         </li>
+        <li>
+          <b>Physics</b> (ProCalc menu): a Library of topics and constants, a World with a timeline, its own Paper and an
+          Inspector. Constants such as <code>c_0</code>, <code>G_N</code>, <code>q_e</code>, <code>m_e</code> and
+          <code>\hbar</code> keep their symbol until converted (<code>m_e c_0^2 → MeV</code>), and answers name their units:
+          kg·m/s² comes out as N.
+        </li>
       </ul>
     </div>
   </dialog>
@@ -750,14 +790,17 @@
   <div class="page">
     {#if ready}
       <!-- Both stay mounted so switching keeps each one's state. -->
-      <div class="workspace" class:hidden={workspace !== "paper"}>
+      <div class="workspace" class:hidden={mode !== "math" || workspace !== "paper"}>
         <Paper bind:this={paper} {settings} {render} onpin={pinned} onchange={projectChanged} />
       </div>
-      <div class="workspace" class:hidden={workspace !== "geometry"}>
+      <div class="workspace" class:hidden={mode !== "math" || workspace !== "geometry"}>
         <Geometry bind:this={geometry} {settings} {render} {lengthUnit} onchange={projectChanged} />
       </div>
-      <div class="workspace" class:hidden={workspace !== "unit-circle"}>
+      <div class="workspace" class:hidden={mode !== "math" || workspace !== "unit-circle"}>
         <UnitCircle bind:this={unitCircle} {settings} {render} onchange={projectChanged} />
+      </div>
+      <div class="workspace" class:hidden={mode !== "physics"}>
+        <Physics bind:this={physics} {settings} {render} onpin={pinned} onchange={projectChanged} />
       </div>
     {/if}
   </div>

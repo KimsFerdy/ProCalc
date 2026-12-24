@@ -218,6 +218,14 @@ Test paths are relative to `engine/src/`: `tests::` is in `lib.rs`, `tests_symbo
 - [x] *(manual)* The angle in degrees and radians side by side (an exact multiple of π at multiples of 15°), quadrant and reference angle; sin, cos and tan exact at the standard angles from the engine, with the decimal, and tan reported undefined at 90° and 270°; P's coordinates
 - [x] *(manual)* sin and cos over one turn with θ marked on both curves; dragging along the graph moves the angle; the angle is saved in the project and between launches
 
+**Physics workspace** (ProCalc menu → Physics): the foundation the mechanics topics build on.
+
+- [~] *(manual)* Three resizable panels: Library (topics and constants) | World above its own Paper | Inspector (given, unknown, found); one column on phones — built, not yet checked by hand
+- [~] *(manual)* The 2D World: a grid in metres, drag to pan, scroll to zoom, double-click to reset; a 2D/3D switch — built, not yet checked by hand
+- [~] *(manual)* A timeline under the World: play/pause, back to the start, scrub, length in seconds and speed (0.25× to 4×) — built, not yet checked by hand
+- [~] *(manual)* Constants picker: the twelve constants with names, values and which are exact, searchable; a click puts one on the Paper — built, not yet checked by hand
+- [~] *(manual)* `.pcphysics` projects keep the Physics Paper, the topic, the 2D/3D choice and the timeline's length and speed; switching subject leaves the open project, asking first if it's unsaved — built, not yet checked by hand
+
 ## 5f. Differential equations
 
 - [x] First-order linear by the integrating factor (`y'+y=x`, `xy'+y=x^2`); `y'`, `\frac{dy}{dx}`, `\frac{d}{dx}y`; t when the equation uses t; other letters are parameters — `tests_ode::first_order_linear_by_integrating_factor`
@@ -271,7 +279,7 @@ Test paths are relative to `engine/src/`: `tests::` is in `lib.rs`, `tests_symbo
 ## 7. App (desktop UI)
 
 - [~] *(manual)* Layout: the Paper is the page (fills everything under the header); history in a drawer from the History button, whose count pulses on a pin; tips behind ⓘ; Graph sits above the lines with a divider — built, not yet checked by hand
-- [~] *(manual)* Subject menu on the ProCalc title: Math now; Physics, Engineering and Finance shown as coming soon; Math's workspaces (Paper, Geometry; Unit circle coming soon) in the same menu; remembered between launches — built, not yet checked by hand
+- [~] *(manual)* Subject menu on the ProCalc title: Math and Physics; Engineering and Finance shown as coming soon; Math's workspaces (Paper, Geometry; Unit circle coming soon) in the same menu; remembered between launches — built, not yet checked by hand
 - [~] *(manual)* Projects: New, Open, Save, Save as, Recent (Ctrl+N/O/S, Ctrl+Shift+S); `.pcmath` files that record their subject (other subjects explain themselves); unsaved dot and autosave once saved; Settings dialog with the length unit — built, not yet checked by hand
 - [~] *(manual)* Paper blocks: Enter adds a line to the block, a second Enter (on the empty line) starts a new block with a gap and a faint rule; Backspace on an empty first line of a block joins it to the one above, as does clicking the rule; blocks are saved in `.pcmath` files, and files from before blocks open with each line its own block — built, not yet checked by hand
 - [x] *(manual)* MathLive input with live preview while typing

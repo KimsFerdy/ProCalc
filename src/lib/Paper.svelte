@@ -40,6 +40,7 @@
     render,
     onpin,
     onchange,
+    storeKey = "procalc.paper.v1",
   }: {
     settings: Settings;
     render: (latex: string) => string;
@@ -47,9 +48,12 @@
     onpin: (latex: string, answer: Answer) => void;
     /** Anything worth saving changed (lines, the graph, the view). */
     onchange?: () => void;
+    /** Where this Paper keeps its lines between runs (each subject has its own Paper). */
+    storeKey?: string;
   } = $props();
 
-  const STORE_KEY = "procalc.paper.v1";
+  // svelte-ignore state_referenced_locally
+  const STORE_KEY = storeKey;
   /**
    * Typing one of these turns it into a unit. Single letters (m, s, g) stay variables, as do
    * names that read as products in physics (mg is m·g) or clash with MathLive (psi is ψ);

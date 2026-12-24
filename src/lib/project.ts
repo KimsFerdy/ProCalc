@@ -19,7 +19,7 @@ export interface Subject {
 
 export const SUBJECTS: Subject[] = [
   { id: "math", name: "Math", extension: "pcmath", ready: true },
-  { id: "physics", name: "Physics", extension: "pcphysics", ready: false },
+  { id: "physics", name: "Physics", extension: "pcphysics", ready: true },
   { id: "chemistry", name: "Chemistry", extension: "pcchem", ready: false },
   { id: "engineering", name: "Engineering", extension: "pceng", ready: false },
   { id: "finance", name: "Finance", extension: "pcfin", ready: false },
@@ -46,6 +46,11 @@ export function normalizeLines(raw: unknown): PaperLine[] {
       src: l.src,
       block: k === 0 || legacy || l.block === true,
     }));
+}
+
+/** A Paper with one empty line, for New. */
+export function blankPaper(): PaperState {
+  return { lines: [{ kind: "math", src: "", block: true }], showSteps: false, showGraph: false, graphShare: 58, view: { xMin: -10, xMax: 10, yMin: -6, yMax: 6 } };
 }
 
 /** What a Paper holds: its lines and how its view was left. */
@@ -75,6 +80,34 @@ export interface Project {
   geometry: FigureInput | null;
   /** The unit circle's angle (missing in files from before 0.3.1). */
   unitCircle: UnitCircleState | null;
+  /** A Physics project's world and timeline (its Paper is `paper`); null in Math projects. */
+  physics: PhysicsState | null;
+}
+
+/** The Physics workspace: which world view is on and where the timeline stands. */
+export interface PhysicsState {
+  /** The topic chosen in the Library, or null before one is picked. */
+  topic: string | null;
+  world: "2d" | "3d";
+  /** The timeline's length in seconds and its playback speed (where it stands isn't saved). */
+  duration: number;
+  speed: number;
+}
+
+export const PHYSICS_DEFAULTS: PhysicsState = { topic: null, world: "2d", duration: 5, speed: 1 };
+
+export const SPEEDS = [0.25, 0.5, 1, 2, 4];
+
+/** A saved Physics state, with anything missing or damaged put back to its default. */
+export function parsePhysics(p: any): PhysicsState {
+  const d = PHYSICS_DEFAULTS;
+  const duration = Number.isFinite(p?.duration) && p.duration > 0 && p.duration <= 3600 ? p.duration : d.duration;
+  return {
+    topic: typeof p?.topic === "string" ? p.topic : null,
+    world: p?.world === "3d" ? "3d" : "2d",
+    duration,
+    speed: SPEEDS.includes(p?.speed) ? p.speed : d.speed,
+  };
 }
 
 /** The unit-circle workspace: its angle and whether dragging snaps to the standard angles. */
@@ -96,8 +129,9 @@ export function makeProject(
   paper: PaperState,
   geometry: FigureInput | null,
   unitCircle: UnitCircleState | null,
+  physics: PhysicsState | null = null,
 ): Project {
-  return { procalc: FORMAT_VERSION, subject, saved: new Date().toISOString(), settings, workspace, paper, geometry, unitCircle };
+  return { procalc: FORMAT_VERSION, subject, saved: new Date().toISOString(), settings, workspace, paper, geometry, unitCircle, physics };
 }
 
 const FIGURE_KINDS = ["triangle", "rectangle", "square", "polygon", "circle"];
@@ -145,7 +179,8 @@ export function parseProject(text: string): Project {
     throw new Error(`This project is for "${data.subject}", which this version of ProCalc doesn't know.`);
   }
   if (!subject.ready) {
-    throw new Error(`This is a ${subject.name} project (.${subject.extension}). ${subject.name} isn't available in this version of ProCalc yet.`);
+    const article = /^[AEIOU]/.test(subject.name) ? "an" : "a";
+    throw new Error(`This is ${article} ${subject.name} project (.${subject.extension}). ${subject.name} isn't available in this version of ProCalc yet.`);
   }
   const lines = normalizeLines(data.paper?.lines);
   const view = data.paper?.view;
@@ -162,6 +197,7 @@ export function parseProject(text: string): Project {
     workspace: WORKSPACE_IDS.includes(data.workspace) ? data.workspace : "paper",
     geometry: parseFigure(data.geometry),
     unitCircle: Number.isFinite(data.unitCircle?.deg) ? { deg: data.unitCircle.deg, snap: data.unitCircle.snap !== false } : null,
+    physics: data.subject === "physics" ? parsePhysics(data.physics) : null,
     paper: {
       lines: lines.length ? lines : [{ kind: "math", src: "", block: true }],
       showSteps: data.paper?.showSteps === true,

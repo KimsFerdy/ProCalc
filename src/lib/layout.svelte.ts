@@ -10,6 +10,12 @@ export const LAYOUT_DEFAULTS = {
   ucSide: 360,
   /** Width of the History drawer, in px. */
   history: 440,
+  /** Physics: width of the Library, in px. */
+  phyLibrary: 280,
+  /** Physics: width of the Inspector, in px. */
+  phyInspector: 320,
+  /** Physics: share of the centre column the World takes (the Paper has the rest), in percent. */
+  phyWorld: 62,
 };
 
 type Layout = typeof LAYOUT_DEFAULTS;

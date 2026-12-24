@@ -4,6 +4,8 @@
   import Paper from "$lib/Paper.svelte";
   import Geometry from "$lib/Geometry.svelte";
   import UnitCircle from "$lib/UnitCircle.svelte";
+  import Splitter from "$lib/Splitter.svelte";
+  import { layout, LAYOUT_DEFAULTS, saveLayout, clampSize } from "$lib/layout.svelte";
   import { ask } from "@tauri-apps/plugin-dialog";
   import UpdateDialog from "$lib/UpdateDialog.svelte";
   import { formatBytes, updates } from "$lib/updates.svelte";
@@ -365,6 +367,11 @@
       if (path && message.startsWith("Couldn't open")) recent = forgetRecent(path);
       show(message);
     }
+  }
+
+  /** The History drawer's width, dragged by the bar on its left edge. */
+  function setHistoryWidth(w: number) {
+    layout.history = clampSize(w, 280, Math.min(1000, window.innerWidth - 80));
   }
 
   function onKeydown(e: KeyboardEvent) {
@@ -755,7 +762,18 @@
     {/if}
   </div>
 
-  <aside class="drawer" class:open={historyOpen} aria-label="History" aria-hidden={!historyOpen}>
+  <aside class="drawer" class:open={historyOpen} aria-label="History" aria-hidden={!historyOpen} style:--history-w="{layout.history}px">
+    {#if historyOpen}
+      <div class="drawer-grip">
+        <Splitter
+          label="Resize the history"
+          onmove={(x) => setHistoryWidth(window.innerWidth - x)}
+          onstep={(dir, big) => setHistoryWidth(layout.history - dir * (big ? 80 : 20))}
+          onreset={() => setHistoryWidth(LAYOUT_DEFAULTS.history)}
+          onend={saveLayout}
+        />
+      </div>
+    {/if}
     <div class="drawer-head">
       <span class="drawer-title">History</span>
       <span class="spacer"></span>
@@ -853,7 +871,7 @@
     top: 55px;
     right: 0;
     bottom: 0;
-    width: min(440px, 100vw);
+    width: min(var(--history-w, 440px), 100vw);
     display: flex;
     flex-direction: column;
     background: var(--panel);
@@ -866,6 +884,26 @@
 
   .drawer.open {
     transform: none;
+  }
+
+  /* The drag bar on the drawer's left edge, half over the page so it's easy to grab. */
+  .drawer-grip {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -6px;
+    z-index: 1;
+    display: flex;
+  }
+
+  .drawer-grip :global(.splitter) {
+    height: 100%;
+  }
+
+  @media (max-width: 600px) {
+    .drawer-grip {
+      display: none;
+    }
   }
 
   .drawer-head {

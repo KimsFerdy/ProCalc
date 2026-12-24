@@ -3,6 +3,8 @@
   // adjusts itself to scale. The Inspector lists every part (given, found or unknown) and
   // offers the quantities (area, perimeter, …) with the formula and the working.
   import { onMount } from "svelte";
+  import Splitter from "$lib/Splitter.svelte";
+  import { layout, LAYOUT_DEFAULTS, saveLayout, clampSize } from "$lib/layout.svelte";
   import { solveFigure, type FigureInput, type FigureKind, type FigureResult, type Settings } from "$lib/engine";
 
   let {
@@ -46,6 +48,15 @@
   let frozen: View | null = null;
   let box = $state<HTMLElement | undefined>();
   let size = $state({ w: 800, h: 500 });
+
+  // The Inspector's width, dragged with the bar between it and the drawing sheet.
+  let geoEl: HTMLElement;
+  const inspectorWidth = $derived(layout.geoInspector);
+  function setInspector(w: number) {
+    // Keep at least 320px of drawing sheet next to it.
+    const room = geoEl ? geoEl.clientWidth - 24 - 12 - 320 : 900;
+    layout.geoInspector = clampSize(w, 240, Math.min(900, room));
+  }
   let editing = $state<{ type: "side" | "angle" | "circle"; index: number; x: number; y: number; value: string; which: "r" | "d" | "C" | "A" } | null>(null);
   let openCards = $state<Record<string, boolean>>({ area: true, perimeter: true });
   let solveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -479,7 +490,7 @@
 
 <svelte:window onkeydown={keydown} />
 
-<div class="geo">
+<div class="geo" bind:this={geoEl} style:--inspector-w="{inspectorWidth}px">
   <div class="left">
     <div class="toolbar" role="toolbar" aria-label="Drawing tools">
       {#each TOOLS as t}
@@ -598,6 +609,14 @@
     </div>
   </div>
 
+  <Splitter
+    label="Resize the Inspector"
+    onmove={(x) => setInspector(geoEl.getBoundingClientRect().right - 12 - x - 6)}
+    onstep={(dir, big) => setInspector(inspectorWidth - dir * (big ? 80 : 20))}
+    onreset={() => setInspector(LAYOUT_DEFAULTS.geoInspector)}
+    onend={saveLayout}
+  />
+
   <aside class="inspector" aria-label="Inspector">
     {#if !figure}
       <div class="inspector-empty">
@@ -617,7 +636,7 @@
         <div class="section">Sides</div>
         {#each shown as _, i}
           {@const info = sideInfo(i)}
-          <button class="row" onclick={() => editSide(i)}>
+          <button class="row" onclick={() => editSide(i)} title={info.part?.text ? `${info.part.text} ${unitText}` : undefined}>
             <span class="row-name">{sideName(i, shown.length)}</span>
             <span class="row-value">
               {#if info.part?.latex}{@html render(info.part.latex + unitLatex(1))}{:else if info.status === "given"}{info.text} {unitText}{:else}?{/if}
@@ -628,7 +647,7 @@
         <div class="section">Angles</div>
         {#each shown as _, i}
           {@const info = angleInfo(i)}
-          <button class="row" onclick={() => editAngle(i)} disabled={info.status === "fixed"}>
+          <button class="row" onclick={() => editAngle(i)} disabled={info.status === "fixed"} title={info.part?.text ? `${info.part.text}°` : undefined}>
             <span class="row-name">{corner(i)}</span>
             <span class="row-value">
               {#if info.part?.latex}{@html render(info.part.latex + "^{\\circ}")}{:else if info.status === "given"}{info.text}°{:else}?{/if}
@@ -670,8 +689,9 @@
 <style>
   .geo {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 340px;
-    gap: 12px;
+    /* Drawing sheet | drag bar | Inspector. The bar is the gap between them. */
+    grid-template-columns: minmax(0, 1fr) auto var(--inspector-w, 340px);
+    gap: 0;
     height: 100%;
     min-height: 0;
     padding: 4px 12px 12px;
@@ -872,6 +892,8 @@
   }
 
   .inspector {
+    min-width: 0;
+    overflow-x: hidden;
     overflow-y: auto;
     padding: 12px 14px;
     border: 1px solid var(--line);
@@ -1000,6 +1022,7 @@
   }
 
   .card {
+    min-width: 0;
     margin-top: 10px;
     padding: 10px 12px;
     border: 1px solid var(--line);
@@ -1013,8 +1036,19 @@
     font-weight: 600;
   }
 
+  /* KaTeX can't wrap a long number or formula, so each math line scrolls
+     sideways on its own instead of pushing the whole panel wider. */
+  .card-value,
+  .card-formula,
+  .step-math {
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: thin;
+  }
+
   .card-value {
     margin: 4px 0;
+    padding-bottom: 2px;
     font-size: 18px;
   }
 
@@ -1036,6 +1070,7 @@
   }
 
   .card-steps li {
+    min-width: 0;
     margin: 4px 0;
   }
 
@@ -1047,6 +1082,11 @@
     .geo {
       grid-template-columns: 1fr;
       grid-template-rows: minmax(300px, 1fr) auto;
+      gap: 12px;
+    }
+    /* Stacked on a phone: nothing side by side to resize. */
+    .geo > :global(.splitter) {
+      display: none;
     }
   }
 </style>

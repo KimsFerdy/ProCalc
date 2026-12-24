@@ -10,6 +10,7 @@
     type View as PlotView,
   } from "$lib/engine";
   import Graph, { type Series } from "$lib/Graph.svelte";
+  import Splitter from "$lib/Splitter.svelte";
   import { normalizeLines, type PaperState } from "$lib/project";
   import { SLOTS, slotColor } from "$lib/palette";
   import { watchFieldBrackets } from "$lib/brackets";
@@ -227,22 +228,10 @@
     save();
   }
 
-  /** The divider between the graph and the lines. */
-  function startSplit(e: PointerEvent) {
-    const bar = e.currentTarget as HTMLElement;
-    const paper = bar.closest(".paper") as HTMLElement;
-    bar.setPointerCapture(e.pointerId);
-    const onMove = (m: PointerEvent) => {
-      const r = paper.getBoundingClientRect();
-      graphShare = Math.max(22, Math.min(82, ((m.clientY - r.top) / r.height) * 100));
-    };
-    const onUp = () => {
-      bar.removeEventListener("pointermove", onMove);
-      bar.removeEventListener("pointerup", onUp);
-      save();
-    };
-    bar.addEventListener("pointermove", onMove);
-    bar.addEventListener("pointerup", onUp);
+  /** The divider between the graph and the lines: the graph's share of the height, in %. */
+  let paperEl: HTMLElement;
+  function setGraphShare(pct: number) {
+    graphShare = Math.max(22, Math.min(82, pct));
   }
 
   let series = $derived<Series[]>(
@@ -493,7 +482,7 @@
   }
 </script>
 
-<section class="paper" style:padding-bottom="{keyboardHeight}px" onfocusin={onFocusIn} aria-label="Paper">
+<section class="paper" bind:this={paperEl} style:padding-bottom="{keyboardHeight}px" onfocusin={onFocusIn} aria-label="Paper">
   <div class="bar">
     <span class="title">Paper</span>
     <div class="seg" role="group" aria-label="Answer style">
@@ -510,13 +499,17 @@
     <div class="graph-wrap" style:flex-basis="{graphShare}%">
       <Graph {series} data={curveRect} bind:view {render} onrange={onRange} />
     </div>
-    <div
-      class="split"
-      role="separator"
-      aria-orientation="horizontal"
-      aria-label="Resize the graph"
-      onpointerdown={startSplit}
-    ></div>
+    <Splitter
+      axis="y"
+      label="Resize the graph"
+      onmove={(y) => {
+        const r = paperEl.getBoundingClientRect();
+        setGraphShare(((y - r.top) / r.height) * 100);
+      }}
+      onstep={(dir, big) => setGraphShare(graphShare + dir * (big ? 10 : 3))}
+      onreset={() => setGraphShare(58)}
+      onend={save}
+    />
   {/if}
 
   <div class="sheet">
@@ -821,29 +814,6 @@
     margin: 0 auto;
   }
 
-  .split {
-    flex: none;
-    height: 12px;
-    cursor: ns-resize;
-    touch-action: none;
-    position: relative;
-  }
-
-  .split::after {
-    content: "";
-    position: absolute;
-    left: 50%;
-    top: 4px;
-    width: 48px;
-    height: 4px;
-    margin-left: -24px;
-    border-radius: 2px;
-    background: var(--line);
-  }
-
-  .split:hover::after {
-    background: var(--muted);
-  }
 
   .input {
     min-width: 0;

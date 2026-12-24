@@ -5,6 +5,8 @@
   import { onMount } from "svelte";
   import { evaluateSheet, type Settings } from "$lib/engine";
   import type { UnitCircleState } from "$lib/project";
+  import Splitter from "$lib/Splitter.svelte";
+  import { layout, LAYOUT_DEFAULTS, saveLayout, clampSize } from "$lib/layout.svelte";
 
   let {
     settings,
@@ -250,6 +252,14 @@
     dragging = null;
   }
 
+  // The side panel's width, dragged with the bar between it and the circle.
+  let gridEl: HTMLElement;
+  function setSide(w: number) {
+    // Keep at least 280px for the circle next to it.
+    const room = gridEl ? gridEl.clientWidth - 40 - 12 - 280 : 900;
+    layout.ucSide = clampSize(w, 260, Math.min(760, room));
+  }
+
   function onKey(e: KeyboardEvent) {
     const step = e.shiftKey ? 15 : 1;
     if (e.key === "ArrowUp" || e.key === "ArrowLeft") setAngle(Math.round(deg) + step);
@@ -315,7 +325,7 @@
     </button>
   </div>
 
-  <div class="grid">
+  <div class="grid" bind:this={gridEl} style:--side-w="{layout.ucSide}px">
     <!-- The circle -->
     <div class="card circle-card">
       <svg
@@ -387,6 +397,14 @@
       </svg>
       <p class="hint">Drag P round the circle, or use the arrow keys (Shift for 15° steps).</p>
     </div>
+
+    <Splitter
+      label="Resize the side panel"
+      onmove={(x) => setSide(gridEl.getBoundingClientRect().right - 20 - x - 6)}
+      onstep={(dir, big) => setSide(layout.ucSide - dir * (big ? 80 : 20))}
+      onreset={() => setSide(LAYOUT_DEFAULTS.ucSide)}
+      onend={saveLayout}
+    />
 
     <!-- The inspector -->
     <div class="side">
@@ -549,9 +567,10 @@
     min-height: 0;
     overflow-y: auto;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+    /* Circle | drag bar | side panel, with the wave graph across the bottom. */
+    grid-template-columns: minmax(0, 1fr) auto var(--side-w, 360px);
     grid-template-rows: auto auto;
-    gap: 14px;
+    gap: 14px 1px;
     padding: 6px 20px 24px;
     width: 100%;
     max-width: 1200px;
@@ -1003,7 +1022,12 @@
   @media (max-width: 760px) {
     .grid {
       grid-template-columns: minmax(0, 1fr);
+      gap: 14px;
       padding: 6px 12px 20px;
+    }
+    /* Stacked on a phone: nothing side by side to resize. */
+    .grid > :global(.splitter) {
+      display: none;
     }
     .bar {
       padding: 12px 12px 8px;
